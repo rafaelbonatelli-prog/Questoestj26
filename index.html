@@ -10,7 +10,7 @@
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f4f7f6; color: #333; max-width: 800px; margin: 0 auto; padding: 20px; line-height: 1.6; }
         .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
         h1, h2, h3 { color: #2c3e50; }
-        label { font-weight: bold; display: block; margin-top: 10px; }
+        label { font-weight: bold; display: block; margin-top: 10px; font-size: 0.95em; }
         input[type="password"], input[type="number"], select { width: 100%; padding: 10px; margin-top: 5px; border-radius: 5px; border: 1px solid #ccc; box-sizing: border-box; }
         
         button { background-color: #3498db; color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 15px; padding: 15px; font-size: 16px; border-radius: 5px; transition: 0.3s; width: 100%; }
@@ -27,9 +27,12 @@
         #btn-responder { background-color: #e67e22; }
         #btn-responder:hover { background-color: #d35400; }
         #btn-proxima { background-color: #2c3e50; display: none; }
+        #btn-proxima:hover { background-color: #1a252f; }
         #btn-novo { background-color: #27ae60; display: none; }
         #btn-voltar { background-color: #7f8c8d; }
-        .btn-mapa { background-color: #9b59b6; margin-top: 10px; display: none; }
+        
+        /* Botão do Mapa Mental */
+        .btn-mapa { background-color: #9b59b6; margin-top: 10px; display: none; border: 2px solid #8e44ad; }
         .btn-mapa:hover { background-color: #8e44ad; }
 
         .question-block { margin-bottom: 25px; padding-bottom: 15px; }
@@ -61,8 +64,11 @@
 
     <div class="card" id="config-panel">
         <h2>Configuração da Bateria</h2>
-        <label for="apiKey">Chave da API do Gemini:</label>
-        <input type="password" id="apiKey" placeholder="Cole a sua chave de API aqui" />
+        
+        <label style="color:#2980b9;" for="apiKey">Chave API do Google (Gemini 2.5 Flash):</label>
+        <input type="password" id="apiKey" placeholder="Cole a sua chave do Google Gemini aqui" />
+
+        <hr style="border: 1px solid #eee; margin: 20px 0;">
 
         <label for="subject">Matéria do Edital:</label>
         <select id="subject">
@@ -100,21 +106,22 @@
         <button onclick="fecharDashboard()" id="btn-voltar">Voltar</button>
     </div>
 
-    <div id="loading">A criar pegadinhas com o Gemini 1.5 Flash... Aguarde.</div>
+    <div id="loading">A criar questões padrão FGV com o Gemini 2.5 Flash... Aguarde. ⚖️</div>
 
     <div class="card" id="quiz-panel" style="display: none;">
         <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
         <div id="question-container"></div>
         
         <button onclick="verificarResposta()" id="btn-responder">Verificar Resposta</button>
-        <button id="btn-mapa" class="btn-mapa" onclick="gerarMapaMental()">🧠 Baixar Mapa Mental do Tema</button>
+        
+        <button id="btn-mapa" class="btn-mapa" onclick="gerarMapaMental()">🧠 Baixar Mapa Mental (Gemini)</button>
         <button onclick="proximaQuestao()" id="btn-proxima">Próxima Questão ➔</button>
         <button onclick="location.reload()" id="btn-novo">Fazer Novo Simulado</button>
     </div>
 
     <script>
         const editalTJSC = {
-            "Língua Portuguesa": "Compreensão e interpretação de textos. Tipos e géneros textuais. Ortografia e acentuação oficial. Mecanismos de coesão textual. Gramática prática (concordância, pontuação, crase). Reescritura e adaptação de textos.",
+            "Língua Portuguesa": "Compreensão e interpretação de textos. Tipos e gêneros textuais. Ortografia e acentuação oficial. Mecanismos de coesão textual. Gramática prática (concordância, pontuação, crase). Reescritura e adaptação de textos.",
             "Legislação Institucional do PJSC": "Organização e funcionamento do Poder Judiciário de Santa Catarina. Regimento Interno do TJSC. Normas da Corregedoria-Geral da Justiça. Regime jurídico e disciplinar dos servidores.",
             "Ética e Gestão no Serviço Público": "Princípios básicos da Administração Pública. Deveres e responsabilidades do servidor.",
             "Noções de Informática e Proteção de Dados": "Fundamentos de informática. Segurança da informação. Proteção de dados pessoais. LGPD.",
@@ -131,8 +138,8 @@
         const setStorage = (key, val) => { try { localStorage.setItem(key, val); } catch(e) {} };
 
         document.addEventListener("DOMContentLoaded", () => {
-            const chaveSalva = getStorage('tjscApiKey');
-            if (chaveSalva) document.getElementById('apiKey').value = chaveSalva;
+            const chaveGoogle = getStorage('tjscApiKey');
+            if (chaveGoogle) document.getElementById('apiKey').value = chaveGoogle;
         });
 
         const getErroBank = () => { try { return JSON.parse(getStorage('tjscErroBank')) || []; } catch(e) { return []; } };
@@ -210,9 +217,10 @@
             const errorMsg = document.getElementById('error-msg');
             
             errorMsg.style.display = 'none';
-            if (!apiKey) { errorMsg.innerHTML = "Insira a sua chave da API."; errorMsg.style.display = 'block'; return; }
+            if (!apiKey) { errorMsg.innerHTML = "Insira a sua chave da API do Google para gerar as questões."; errorMsg.style.display = 'block'; return; }
 
             setStorage('tjscApiKey', apiKey);
+
             document.getElementById('loading').style.display = 'block';
             document.getElementById('config-panel').style.display = 'none';
             currentIndex = 0; acertos = 0;
@@ -255,11 +263,12 @@
             Você é um examinador titular da banca FGV, temido pelos candidatos do concurso do TJSC (Técnico Judiciário).
             Crie ${qtd} questões inéditas e de altíssima dificuldade sobre: "${subject}" (${conteudoProgramatico}).
 
-            INSTRUÇÕES ESTILÍSTICAS FGV:
+            INSTRUÇÕES ESTILÍSTICAS FGV (OBRIGATÓRIO):
             1. ENUNCIADO CANSATIVO: Crie um caso hipotético longo com detalhes irrelevantes para distrair.
             2. COMANDOS MISTOS: Alterne entre pedir a CORRETA e a INCORRETA/EXCEÇÃO.
-            3. PEGADINHAS: As alternativas devem ser extremamente parecidas. A diferença deve morar numa única palavra (ex: "prescinde", "vinculado", prazos errados).
-            4. TEMA CENTRAL: Identifique em 3 a 5 palavras qual é o núcleo teórico cobrado na questão (desconsiderando a historinha).
+            3. PEGADINHAS: As alternativas devem ser extremamente parecidas. A diferença deve morar numa única palavra.
+            4. TEMA CENTRAL: Identifique em 3 a 5 palavras qual é o núcleo teórico cobrado na questão.
+            5. GABARITO EXAUSTIVO: No campo "comentario", você DEVE justificar UMA POR UMA das 5 alternativas (A, B, C, D e E), explicando de forma direta porque ela está certa ou qual é o erro exato que a invalida.
             
             EXEMPLO DE PADRÃO ESPERADO JSON:
             [
@@ -269,10 +278,11 @@
                 "enunciado": "No dia 15 de março... (história longa)... Considerando a lei, assinale a INCORRETA:",
                 "opcoes": { "A": "...", "B": "...", "C": "...", "D": "...", "E": "..." },
                 "resposta_correta": "A",
-                "comentario": "A correta é a A porque... A letra B está errada pois..."
+                "comentario": "Alternativa A (Incorreta/Gabarito): Porque...\\nAlternativa B (Correta): O ato é...\\nAlternativa C (Correta): Está de acordo com...\\nAlternativa D (Correta): Porque...\\nAlternativa E (Correta): Porque..."
               }
             ]`;
 
+            // Utilizando o Gemini 2.5 Flash
             const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -298,7 +308,10 @@
             const container = document.getElementById('question-container');
             const progress = document.getElementById('progress');
             progress.style.width = `${(currentIndex / currentQuestions.length) * 100}%`;
+            
+            // Oculta os botões de ação pós-resposta
             document.getElementById('btn-mapa').style.display = 'none';
+            document.getElementById('btn-proxima').style.display = 'none';
 
             if (currentIndex >= currentQuestions.length) {
                 container.innerHTML = `
@@ -306,7 +319,6 @@
                     <p>Acertou <strong>${acertos}</strong> de <strong>${currentQuestions.length}</strong> questões.</p>
                 `;
                 document.getElementById('btn-responder').style.display = 'none';
-                document.getElementById('btn-proxima').style.display = 'none';
                 document.getElementById('btn-novo').style.display = 'block';
                 progress.style.width = '100%';
                 return;
@@ -330,7 +342,6 @@
             html += `<div class="feedback" id="feedback-${q.id}"></div></div>`;
             container.innerHTML = html;
             document.getElementById('btn-responder').style.display = 'block';
-            document.getElementById('btn-proxima').style.display = 'none';
         }
 
         function verificarResposta() {
@@ -369,29 +380,42 @@
             document.getElementById('btn-proxima').style.display = 'block';
         }
 
+        function proximaQuestao() { 
+            currentIndex++; 
+            renderCurrentQuestion(); 
+        }
+
         async function gerarMapaMental() {
             const q = currentQuestions[currentIndex];
             const btn = document.getElementById('btn-mapa');
+            const apiKey = getStorage('tjscApiKey');
+
             btn.innerText = "⏳ A desenhar Mapa Mental...";
             btn.disabled = true;
 
-            const apiKey = getStorage('tjscApiKey');
-            const prompt = `Crie um mapa mental hierárquico em formato puro de Markdown (usando apenas #, ##, ###, e -) sobre o núcleo teórico: "${q.tema_central}" dentro da matéria de "${q.materia}".
-            Seja conciso, foque apenas em regras, prazos e exceções importantes cobrados em concursos da FGV. Não mencione o caso hipotético da questão anterior, faça um resumo da teoria geral deste tema.
+            // Prompt otimizado para o Gemini gerar mapas mais estéticos (emojis e hierarquia)
+            const prompt = `Crie um mapa mental hierárquico em formato puro de Markdown (usando apenas #, ##, ### e -) sobre o núcleo teórico: "${q.tema_central}" dentro da matéria de "${q.materia}".
+            REGRAS VISUAIS:
+            1. Use Emojis adequados no início de cada ramo principal para tornar o mapa mais bonito e mnemónico.
+            2. Crie uma hierarquia profunda (pelo menos 3 níveis) abrangendo Regra Geral, Exceções e Prazos.
+            3. Não mencione o caso hipotético da questão anterior, faça um resumo da teoria geral.
             Retorne APENAS a estrutura em Markdown, sem explicações extras e sem crases de código Markdown (sem \`\`\`markdown).`;
 
             try {
+                // Utilizando o Gemini 2.5 Flash
                 const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4 } })
                 });
-                const data = await response.json();
-                let mdText = data.candidates[0].content.parts[0].text;
                 
-                // Limpeza para garantir que o markmap processa bem o texto
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+
+                let mdText = data.candidates[0].content.parts[0].text;
                 mdText = mdText.replace(/```markdown/gi, '').replace(/```/g, '').trim();
 
+                // HTML com um toque visual ligeiramente melhorado para o Markmap
                 const htmlContent = `<!DOCTYPE html>
 <html lang="pt-PT">
 <head>
@@ -399,10 +423,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mapa Mental: ${q.tema_central}</title>
     <style>
-        body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f4f7f6;}
-        .container { width: 100vw; height: 100vh; }
+        body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f8f9fa;}
+        .container { width: 100vw; height: 100vh; padding: 10px; box-sizing: border-box; }
         svg { width: 100%; height: 100%; }
-        .voltar { position: fixed; top: 10px; left: 10px; background: #3498db; color: white; padding: 10px 15px; border-radius: 5px; text-decoration: none; font-weight: bold; font-size: 14px; z-index: 999;}
     </style>
     <script src="https://cdn.jsdelivr.net/npm/markmap-autoloader@0.17"><\/script>
 </head>
@@ -427,13 +450,13 @@ ${mdText}
 
                 btn.innerText = "✅ Mapa Descarregado!";
                 setTimeout(() => {
-                    btn.innerText = "🧠 Baixar Mapa Mental do Tema";
+                    btn.innerText = "🧠 Baixar Mapa Mental (Gemini)";
                     btn.disabled = false;
                 }, 3000);
 
             } catch (err) {
-                alert("Erro ao criar o mapa mental: " + err.message);
-                btn.innerText = "🧠 Baixar Mapa Mental do Tema";
+                alert("Erro ao criar o mapa mental no Gemini: " + err.message);
+                btn.innerText = "🧠 Baixar Mapa Mental (Gemini)";
                 btn.disabled = false;
             }
         }
